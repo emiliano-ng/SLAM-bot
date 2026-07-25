@@ -1,0 +1,102 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <world name="slam_world">
+
+    <!-- Physics and lighting -->
+    <gravity>0 0 -9.81</gravity>
+    <include>
+      <uri>model://ground_plane</uri>
+    </include>
+    <include>
+      <uri>model://sun</uri>
+    </include>
+
+    <!-- Outer walls -->
+    <!-- North wall -->
+    <model name="wall_north">
+      <static>true</static>
+      <pose>0 5 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>10 0.2 1</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>10 0.2 1</size></box></geometry></visual>
+      </link>
+    </model>
+
+    <!-- South wall -->
+    <model name="wall_south">
+      <static>true</static>
+      <pose>0 -5 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>10 0.2 1</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>10 0.2 1</size></box></geometry></visual>
+      </link>
+    </model>
+
+    <!-- East wall -->
+    <model name="wall_east">
+      <static>true</static>
+      <pose>5 0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.2 10 1</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.2 10 1</size></box></geometry></visual>
+      </link>
+    </model>
+
+    <!-- West wall -->
+    <model name="wall_west">
+      <static>true</static>
+      <pose>-5 0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.2 10 1</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.2 10 1</size></box></geometry></visual>
+      </link>
+    </model>
+
+    <!-- Interior obstacles -->
+    <model name="box_1">
+      <static>true</static>
+      <pose>2 2 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.8 0.8 1</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.8 0.8 1</size></box></geometry></visual>
+      </link>
+    </model>
+
+    <model name="box_2">
+      <static>true</static>
+      <pose>-2 2 0.5 0 0 0.78</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.6 1.2 1</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.6 1.2 1</size></box></geometry></visual>
+      </link>
+    </model>
+
+    <model name="box_3">
+      <static>true</static>
+      <pose>2 -2 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>1.0 0.5 1</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>1.0 0.5 1</size></box></geometry></visual>
+      </link>
+    </model>
+
+    <model name="box_4">
+      <static>true</static>
+      <pose>-2 -2 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>0.7 0.7 1</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>0.7 0.7 1</size></box></geometry></visual>
+      </link>
+    </model>
+
+    <model name="wall_inner">
+      <static>true</static>
+      <pose>0 1.5 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="col"><geometry><box><size>2.0 0.2 1</size></box></geometry></collision>
+        <visual name="vis"><geometry><box><size>2.0 0.2 1</size></box></geometry></visual>
+      </link>
+    </model>
+
+  </world>
+</sdf>
