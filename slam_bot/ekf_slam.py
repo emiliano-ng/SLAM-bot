@@ -18,7 +18,7 @@ import rclpy
 from rclpy.node import Node
 from nav_msgs.msg import Odometry, Path
 from sensor_msgs.msg import LaserScan
-from geometry_msgs.msg import PoseStamped, Point
+from geometry_msgs.msg import PoseStamped, Point, PoseWithCovarianceStamped
 from visualization_msgs.msg import Marker, MarkerArray
 
 import numpy as np
@@ -26,25 +26,24 @@ import math
 
 
 # Tuning parameters 
-# Motion noise (how much we trust the odometry)
 ALPHA1 = 0.1   # rot noise from rotation
 ALPHA2 = 0.01  # rot noise from translation
 ALPHA3 = 0.01  # trans noise from translation
 ALPHA4 = 0.1   # trans noise from rotation
 
-# Sensor noise (how much we trust the LiDAR)
-SIGMA_R     = 0.1   # range std dev (meters)
-SIGMA_PHI   = 0.05  # bearing std dev (radians)
+# Sensor noise
+SIGMA_R     = 0.1   # meters
+SIGMA_PHI   = 0.05  # radians
 
 # Landmark extraction
-RANGE_MIN       = 0.2    # ignore readings closer than this (meters)
-RANGE_MAX       = 6.0    # ignore readings farther than this (meters)
-CLUSTER_DIST    = 0.3    # max distance between points in a cluster
-CLUSTER_MIN_PTS = 3      # min points to form a cluster
-MAX_LANDMARKS   = 20     # cap on number of landmarks
+RANGE_MIN       = 0.2    
+RANGE_MAX       = 6.0    
+CLUSTER_DIST    = 0.3    
+CLUSTER_MIN_PTS = 3      
+MAX_LANDMARKS   = 20     
 
 # Data association
-ASSOCIATION_GATE = 1.5   # Mahalanobis distance threshold for matching
+ASSOCIATION_GATE = 1.5   
 
 
 class EkfSlam(Node):
@@ -53,12 +52,11 @@ class EkfSlam(Node):
         super().__init__('ekf_slam')
 
         # State vector and covariance
-        # Start with robot pose only: [x, y, theta]
-        self.mu = np.zeros(3)          # state mean
-        self.sigma = np.eye(3) * 0.01  # state covariance (start confident)
+        self.mu = np.zeros(3)          
+        self.sigma = np.eye(3) * 0.01  
 
-        # Landmark registry: maps landmark_id → index in state vector
-        self.landmarks = {}   # { lm_id: state_index }  e.g. {0: 3, 1: 5, ...}
+        # Landmark registry
+        self.landmarks = {}   
         self.n_landmarks = 0
 
         # Odometry tracking
@@ -79,6 +77,7 @@ class EkfSlam(Node):
         self.path_pub    = self.create_publisher(Path,        '/slam/path',      10)
         self.lm_pub      = self.create_publisher(MarkerArray, '/slam/landmarks', 10)
         self.pose_pub    = self.create_publisher(PoseStamped, '/slam/pose',      10)
+        self.pose_cov_pub = self.create_publisher(PoseWithCovarianceStamped, '/slam/pose_covariance', 10)
 
         self.get_logger().info('EKF-SLAM node started.')
 
@@ -116,7 +115,7 @@ class EkfSlam(Node):
         rot2  = dtheta - rot1
 
         if abs(trans) < 1e-4 and abs(dtheta) < 1e-4:
-            return  # Robot not moving — skip prediction
+            return  
 
         self._predict(rot1, trans, rot2)
         self.odom_received = True
@@ -137,13 +136,12 @@ class EkfSlam(Node):
 
         angle = theta + rot1
 
-        # ── Apply motion model to robot pose
+        # Apply motion model to robot pose
         self.mu[0] += trans * math.cos(angle)
         self.mu[1] += trans * math.sin(angle)
         self.mu[2] = self._wrap_angle(self.mu[2] + rot1 + rot2)
 
-        # Jacobian of motion model w.r.t. state (robot part only)
-        # G_robot is 3x3 — derivative of new pose w.r.t. old pose
+        # Jacobian of motion model w.r.t. state
         G_robot = np.array([
             [1, 0, -trans * math.sin(angle)],
             [0, 1,  trans * math.cos(angle)],
@@ -155,7 +153,7 @@ class EkfSlam(Node):
         G[0:3, 0:3] = G_robot
 
         # Motion noise covariance
-        # Map noise from control space (rot1, trans, rot2) to state space
+
         M = np.array([
             [ALPHA1*rot1**2  + ALPHA2*trans**2, 0,                               0],
             [0,                                  ALPHA3*trans**2 + ALPHA4*(rot1**2+rot2**2), 0],
@@ -177,7 +175,7 @@ class EkfSlam(Node):
 
         self.sigma = G @ self.sigma @ G.T + R_full
 
-    #  STEP 2 — LANDMARK EXTRACTION from LiDAR
+    #  STEP 2 LANDMARK EXTRACTION from LiDAR
     def scan_callback(self, msg: LaserScan):
         """
         Process a LaserScan message:
@@ -236,7 +234,7 @@ class EkfSlam(Node):
         if len(current) >= CLUSTER_MIN_PTS:
             clusters.append(current)
 
-        # Compute centroid of each cluster → landmark candidate
+        # Compute centroid of each cluster 
         landmarks = []
         for cluster in clusters:
             cx = np.mean([p[0] for p in cluster])
@@ -247,7 +245,7 @@ class EkfSlam(Node):
 
         return landmarks
 
-    #  STEP 3 — DATA ASSOCIATION
+    #  STEP 3 DATA ASSOCIATION
     def _associate(self, r_obs, phi_obs):
         """
         Match an observed landmark to a known landmark using Mahalanobis distance.
@@ -342,7 +340,7 @@ class EkfSlam(Node):
 
         return lm_id
     
-    #  STEP 4 — EKF UPDATE
+    #  STEP 4 EKF UPDATE
     def _update(self, r_obs, phi_obs, lm_id):
         """
         EKF update step for one landmark observation.
@@ -414,6 +412,21 @@ class EkfSlam(Node):
         pose_msg.pose.orientation.z = q[2]
         pose_msg.pose.orientation.w = q[3]
         self.pose_pub.publish(pose_msg)
+
+        # Pose + covariance
+        pose_cov_msg = PoseWithCovarianceStamped()
+        pose_cov_msg.header = pose_msg.header
+        pose_cov_msg.pose.pose = pose_msg.pose
+
+        cov36 = [0.0] * 36
+        cov36[0]  = float(self.sigma[0, 0])   
+        cov36[1]  = float(self.sigma[0, 1])   
+        cov36[6]  = float(self.sigma[1, 0])   
+        cov36[7]  = float(self.sigma[1, 1])   
+        cov36[35] = float(self.sigma[2, 2])   
+
+        pose_cov_msg.pose.covariance = cov36
+        self.pose_cov_pub.publish(pose_cov_msg)
 
         # Path
         self.path_msg.header.stamp = now
